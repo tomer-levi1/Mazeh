@@ -31,14 +31,27 @@ A neural network guesses the settings of a recording in a few milliseconds. The 
 - **Network:** a fully connected network, 8,172 -> 2048 -> 1024 -> 512 -> output, trained with AdamW and a one-cycle schedule (`tools/train_match.py`).
 - **Training data** (`tools/render_dataset.cpp`): made entirely by the synth itself. Pick random settings, play one note, run the same analysis used on recordings, and store (features, settings). About 60% of the examples are degraded to look like real recordings (EQ-style filtering, saturation, a small room and similar changes).
 - **Real recordings** (`tools/prep_nsynth.py`, `tools/match_notes.cpp`): real recordings have no known settings, so Match itself finds the best settings it can for 2,500 NSynth notes. A result is kept only if the re-rendered sound is a good match (loss <= 1.1). About 6.5% pass, giving 164 real examples, which are weighted 8x in training.
-- **Current dataset:** 272,332 examples. Model training and evaluation are in progress.
+- **Current dataset:** 272,332 examples (164 of them real). The model (about 19 million weights, 38 MB) trained for 60 epochs; the result is below.
 - **Model file** (`MZM1`, documented in `LearnedMatch.h`): float16 weights, loaded by plain C++ matrix code with no runtime library. A file that does not fit the current synth (wrong number of settings) is ignored.
 
 ### Evaluation
 
 `tools/eval_match.cpp` answers "does the guess help?" on fresh random sounds the model never saw. It reports the loss of (a) the true settings (the floor), (b) the model's guess, and (c) the best factory preset (what Match starts from without a model).
 
-Results: **in progress.** They will be added here when the model is evaluated.
+### Results (model v2)
+
+Training: final loss 0.103; on held-out data the average error is 0.069 on the 0-1 scale and 78.9% of the choice settings (wavetable, filter type, ...) are right. It beats "always guess the average" on almost every setting (for example sustain 0.110 vs 0.359, filter type 75.8% vs 40.6% correct), and learns nothing for the two semitone-offset settings.
+
+Does it help Match? Tested on 97 fresh sounds made by the synth itself (**not** real recordings), running the full search with and without the model's guess as one extra starting point:
+
+| | average loss (lower is better) |
+|---|---|
+| search alone | 1.617 |
+| search + the model's guess | 1.568 |
+
+That is about **3% better**: the guess helped on 26 of the 97 sounds, made no difference on 57, and made 14 slightly worse. On its own, the guess is worse than simply picking the best factory preset (loss 3.3 vs 2.6 on 75 sounds), so it is only useful as one extra starting point for the search.
+
+**What I conclude:** a small, real gain, and not yet a headline feature. The loss stopped improving at about 0.103 with training and validation error equal, so more training or a bigger network would not help. The limits are (1) the synth cannot make many real sounds (only about 6.5% of the real notes could be matched well enough to use as training data), (2) many different settings sound the same, and (3) the similarity measure was chosen by hand and has not yet been checked against human listeners. Next steps: a small set of real recordings rated by ear, then fitting the measure to those ratings.
 
 ## Tests
 
@@ -51,4 +64,4 @@ Results: **in progress.** They will be added here when the model is evaluated.
 
 ## License
 
-Copyright (c) Tomer Levi (Mizeh). All rights reserved. Shared for reading and evaluation.
+Copyright (c) Mizeh. All rights reserved. Shared for reading and evaluation.
